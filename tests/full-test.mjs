@@ -208,6 +208,7 @@ function makeFrontend(backend) {
   const api = vm.runInContext(code + `\n;({
     get S(){return S}, set S(v){S=v}, get EV(){return EV},
     save, cloudLoad, doCloudSave, flushSave, switchEvent, newEvent, deleteEvent,
+    ensureAdmin, get adminUnlocked(){return adminUnlocked}, set adminUnlocked(v){adminUnlocked=v},
     excludedNos, pool, parseRows, parseCSV, setParticipants, importPaste,
     clearParticipants, delParticipant, downloadTemplate, addPrize, updPrize,
     movePrize, delPrize, resetResults, exportBackup, pickPrize, cryptoRand,
@@ -236,6 +237,28 @@ await ticks();
   const A = F.api;
   check('開啟時 cloudLoad 載入目前活動', A.S.eventName === '測試活動' && A.S.participants.length === 6);
   check('活動清單 EV 已載入', A.EV.length === 1 && A.EV[0].id === 'ev1');
+
+  // 後台密碼門
+  F.setPrompt(['wrong-pw']);
+  check('密碼門：輸錯密碼擋下', await A.ensureAdmin() === false && A.adminUnlocked === false);
+  check('密碼門：輸錯不清除已存密碼', F.store.get('lottery_pw') === 'test-pw');
+  F.setPrompt([null]);
+  check('密碼門：取消輸入擋下', await A.ensureAdmin() === false);
+  F.setPrompt(['test-pw']);
+  check('密碼門：正確密碼放行', await A.ensureAdmin() === true);
+  // 離開後台會重新上鎖（nav handler 把 adminUnlocked 設回 false），再進要再輸
+  A.adminUnlocked = false;
+  F.setPrompt([]);
+  check('密碼門：離開後台重新上鎖、取消擋下', await A.ensureAdmin() === false);
+  F.setPrompt(['test-pw']);
+  check('密碼門：重新上鎖後輸對再放行', await A.ensureAdmin() === true);
+  A.adminUnlocked = false; F.setFetchFail(true);
+  F.setPrompt(['test-pw']);
+  check('密碼門：離線時與已存密碼一致放行', await A.ensureAdmin() === true);
+  A.adminUnlocked = false;
+  F.setPrompt(['wrong-pw']);
+  check('密碼門：離線時密碼不一致擋下', await A.ensureAdmin() === false);
+  F.setFetchFail(false); A.adminUnlocked = true;
 
   // 解析與匯入
   check('parseRows 略過標題列', A.parseRows([['號碼', '姓名', '職稱'], ['007', '庚', '']]).length === 1);

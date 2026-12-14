@@ -238,7 +238,27 @@ const API=(window.LOTTERY_API||'').trim();
 let saveTimer=null,saving=false,pending=false;
 function stat(t){const e=document.getElementById('syncStat');if(e)e.textContent=t}
 function getPw(){let p=localStorage.getItem('lottery_pw');if(!p){p=prompt('請輸入管理密碼（寫入試算表用）');if(p)localStorage.setItem('lottery_pw',p)}return p}
-function setPw(){const p=prompt('請輸入管理密碼');if(p===null)return;localStorage.setItem('lottery_pw',p);api({action:'check'}).then(r=>{alert(r.ok?'密碼正確，已連線試算表':'密碼錯誤');if(!r.ok)localStorage.removeItem('lottery_pw')})}
+function setPw(){const p=prompt('請輸入管理密碼');if(p===null)return;localStorage.setItem('lottery_pw',p);api({action:'check'}).then(r=>{alert(r.ok?'密碼正確，已連線試算表':'密碼錯誤');if(r.ok)adminUnlocked=true;else localStorage.removeItem('lottery_pw')})}
+// ===== 後台密碼門：每次進後台都要輸密碼，離開後台就重新上鎖（防活動中誤按）=====
+let adminUnlocked=false;
+async function ensureAdmin(){
+  if(adminUnlocked)return true;
+  if(!API){adminUnlocked=true;return true} // 本機模式（未設定後端）不設門
+  const p=prompt('請輸入管理密碼才能進入後台設定');
+  if(!p)return false;
+  const prev=localStorage.getItem('lottery_pw');
+  localStorage.setItem('lottery_pw',p);
+  const restore=()=>{if(prev)localStorage.setItem('lottery_pw',prev);else localStorage.removeItem('lottery_pw')};
+  try{
+    const r=await api({action:'check'});
+    if(r.ok){adminUnlocked=true;return true}
+    restore();alert('管理密碼錯誤');return false;
+  }catch(e){
+    // 離線時：輸入的密碼與這台裝置先前驗證過的一致就放行，維持斷網可操作
+    if(prev&&p===prev){adminUnlocked=true;stat('⚠ 離線，後台以本機模式開啟');return true}
+    restore();alert('目前無法連線驗證密碼，請連線後再進後台');return false;
+  }
+}
 async function api(body){body.password=localStorage.getItem('lottery_pw')||'';
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
 function cloudSave(){if(!API)return;clearTimeout(saveTimer);saveTimer=setTimeout(doCloudSave,400)}
@@ -289,8 +309,11 @@ async function deleteEvent(){const id=document.getElementById('evSel').value;if(
   catch(e){alert('刪除失敗：'+e.message)}}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
-// 導覽
-document.querySelectorAll('nav button[data-p]').forEach(b=>b.onclick=()=>{
+// 導覽（後台設定先過密碼門；離開後台重新上鎖，活動中誤按進不去）
+document.querySelectorAll('nav button[data-p]').forEach(b=>b.onclick=async()=>{
+  const alreadyAdmin=document.getElementById('adminPage').classList.contains('active');
+  if(b.dataset.p==='adminPage'&&!alreadyAdmin&&!(await ensureAdmin()))return;
+  if(b.dataset.p!=='adminPage')adminUnlocked=false;
   document.querySelectorAll('nav button[data-p]').forEach(x=>x.classList.remove('active'));b.classList.add('active');
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById(b.dataset.p).classList.add('active');renderAll();fit();
