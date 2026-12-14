@@ -237,14 +237,15 @@ function save(){if(!S.eventId)S.eventId=uid();localStorage.setItem(KEY,JSON.stri
 const API=(window.LOTTERY_API||'').trim();
 let saveTimer=null,saving=false,pending=false;
 function stat(t){const e=document.getElementById('syncStat');if(e)e.textContent=t}
-function getPw(){let p=localStorage.getItem('lottery_pw');if(!p){p=prompt('請輸入管理密碼（寫入試算表用）');if(p)localStorage.setItem('lottery_pw',p)}return p}
-function setPw(){const p=prompt('請輸入管理密碼');if(p===null)return;localStorage.setItem('lottery_pw',p);api({action:'check'}).then(r=>{alert(r.ok?'密碼正確，已連線試算表':'密碼錯誤');if(r.ok)adminUnlocked=true;else localStorage.removeItem('lottery_pw')})}
+function getPw(){let p=localStorage.getItem('lottery_pw');if(!p){p=prompt('請輸入管理密碼（寫入試算表用）');if(p){p=p.trim();localStorage.setItem('lottery_pw',p)}}return p}
+function setPw(){let p=prompt('請輸入管理密碼');if(p===null)return;p=p.trim();localStorage.setItem('lottery_pw',p);api({action:'check'}).then(r=>{alert(r.ok?'密碼正確，已連線試算表':'密碼錯誤');if(r.ok)adminUnlocked=true;else localStorage.removeItem('lottery_pw')})}
 // ===== 後台密碼門：每次進後台都要輸密碼，離開後台就重新上鎖（防活動中誤按）=====
 let adminUnlocked=false;
 async function ensureAdmin(){
   if(adminUnlocked)return true;
   if(!API){adminUnlocked=true;return true} // 本機模式（未設定後端）不設門
-  const p=prompt('請輸入管理密碼才能進入後台設定');
+  let p=prompt('請輸入管理密碼才能進入後台設定');
+  if(p)p=p.trim(); // 防複製貼上多帶空白
   if(!p)return false;
   const prev=localStorage.getItem('lottery_pw');
   localStorage.setItem('lottery_pw',p);

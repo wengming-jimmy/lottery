@@ -244,8 +244,8 @@ await ticks();
   check('密碼門：輸錯不清除已存密碼', F.store.get('lottery_pw') === 'test-pw');
   F.setPrompt([null]);
   check('密碼門：取消輸入擋下', await A.ensureAdmin() === false);
-  F.setPrompt(['test-pw']);
-  check('密碼門：正確密碼放行', await A.ensureAdmin() === true);
+  F.setPrompt(['  test-pw  ']);
+  check('密碼門：正確密碼放行（前後空白自動去除）', await A.ensureAdmin() === true);
   // 離開後台會重新上鎖（nav handler 把 adminUnlocked 設回 false），再進要再輸
   A.adminUnlocked = false;
   F.setPrompt([]);
