@@ -22,6 +22,8 @@
 | `apps-script/Code.gs` | 後端原始碼版控備份（2026-12-14 自線上專案擷取，僅整理縮排） |
 | `apps-script/README.md` | 後端部署步驟與注意事項 |
 | `HANDOVER.md` | 本接手筆記 |
+| `tests/full-test.mjs` | 完整功能測試（本機隔離 mock 前後台，`--live` 加線上唯讀檢查） |
+| `docs/architecture.png` | 部署架構圖卡（`docs/make-architecture-card.py` 產生） |
 
 外部相依：SheetJS（xlsx 0.18.5，jsDelivr CDN）讀 Excel；離線時 Excel 匯入不可用，CSV／貼上仍可。
 
@@ -91,7 +93,7 @@
 4. **管理密碼明文**存在試算表「設定」分頁；有試算表權限的人都看得到。
 5. 備份 JSON 還原只驗 JSON 格式、不驗欄位結構，壞檔可能讓畫面異常。
 6. `cryptoRand` 用 `% n` 有極輕微模偏差，實務可忽略；要更嚴謹可做 rejection sampling。
-7. 無自動化測試；改版前應先在本機以假資料測抽獎／重抽／匯入匯出，再推 GitHub（推送前給 Jimmy 確認）。
+7. 已有自動化測試 `tests/full-test.mjs`（2026-12-14 首跑 63 項全過，含線上唯讀檢查）；改版前先跑測試再推 GitHub（推送前給 Jimmy 確認）。Excel 上傳走 SheetJS CDN、動畫／全螢幕視覺不在自動測試範圍。
 
 ## 開發方式（沿用 Jimmy 既有流程）
 
