@@ -334,6 +334,34 @@ await ticks();
     !A.wonOf('p1').some(r => r.no === A.wonOf('p2')[0].no));
   await F.runTimers(); await ticks();
 
+  // 臨時加碼：活動中新增獎項再抽，已中獎與不在場者都不能重複得獎
+  const beforeBonus = new Set(A.S.results.map(r => r.no)); // 中獎+不在場
+  A.addPrize();
+  const bonusIdx = A.S.prizes.length - 1;
+  A.updPrize(bonusIdx, 'award', '加碼獎'); A.updPrize(bonusIdx, 'qty', '3');
+  const bonusId = A.S.prizes[bonusIdx].id;
+  A.pickPrize(bonusId);
+  A.drawToggle(); A.drawToggle();
+  const bonusWon = A.wonOf(bonusId);
+  check('加碼獎項：抽出 3 名且彼此不重複',
+    bonusWon.length === 3 && new Set(bonusWon.map(r => r.no)).size === 3);
+  check('加碼獎項：不與先前中獎/不在場者重複',
+    bonusWon.every(r => !beforeBonus.has(r.no)));
+  await F.runTimers(); await ticks();
+  check('加碼獎項：結果同步後端', B.get().data.results.filter(r => r.prizeId === bonusId).length === 3);
+
+  // 臨時加碼數量：已抽完的獎項增加名額再抽，補抽者也不能重複
+  const beforeQty = new Set(A.S.results.map(r => r.no));
+  A.updPrize(1, 'qty', '2'); // 二獎 1 -> 2 名
+  A.pickPrize('p2');
+  A.drawToggle(); A.drawToggle();
+  check('加碼數量：二獎補抽 1 名且不重複',
+    A.wonOf('p2').length === 2 && !beforeQty.has(A.wonOf('p2')[1].no));
+  const allWonNos = A.S.results.filter(r => r.status === 'won').map(r => r.no);
+  check('全部中獎者無重複（allowRepeat=false）',
+    new Set(allWonNos).size === allWonNos.length);
+  await F.runTimers(); await ticks();
+
   // 匯出
   F.downloads.length = 0;
   A.exportResults();
@@ -357,7 +385,7 @@ await ticks();
   const newId = A.S.eventId;
   F.getEl('evSel').value = 'ev1'; F.setConfirm([true]);
   await A.switchEvent(); await F.runTimers(); await ticks();
-  check('切換回原活動（紀錄還在）', A.S.eventId === 'ev1' && A.S.results.length === 4);
+  check('切換回原活動（紀錄還在）', A.S.eventId === 'ev1' && A.S.results.length === 8);
   F.getEl('evSel').value = newId; F.setConfirm([true]);
   await A.deleteEvent(); await ticks();
   check('刪除非目前活動', !A.EV.some(e => e.id === newId));
