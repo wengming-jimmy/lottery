@@ -323,12 +323,12 @@ function toggleFS(){document.fullscreenElement?document.exitFullscreen():documen
 
 // 統計
 const wonOf=pid=>S.results.filter(r=>r.prizeId===pid&&r.status==='won');
-function excludedNos(){ // 已中獎或不在場的人
+function excludedNos(pid){ // 已中獎的人；不在場只排除同一個獎項，下一階段仍可參加
   const set=new Set();
-  S.results.forEach(r=>{if(r.status==='void'||!S.allowRepeat)set.add(r.no)});
+  S.results.forEach(r=>{if((r.status==='void'&&r.prizeId===pid)||(r.status==='won'&&!S.allowRepeat))set.add(r.no)});
   return set;
 }
-function pool(){const ex=excludedNos();return S.participants.filter(p=>!ex.has(p.no))}
+function pool(pid){const ex=excludedNos(pid);return S.participants.filter(p=>!ex.has(p.no))}
 
 // ===== 後台 =====
 function saveEventName(){S.eventName=document.getElementById('eventName').value.trim()||'摸彩活動';save();renderAll();alert('已儲存')}
@@ -407,13 +407,13 @@ function drawToggle(){
   const pz=selPrize();if(!pz||reRolling)return;
   if(rolling){ // 停：一次抽出剩餘全部名額
     clearInterval(rolling);rolling=null;
-    const need=pz.qty-wonOf(pz.id).length;const ws=pickN(pool(),need);
+    const need=pz.qty-wonOf(pz.id).length;const ws=pickN(pool(pz.id),need);
     const t=new Date().toLocaleString('zh-TW',{hour12:false});
     ws.forEach(w=>S.results.push({id:uid(),prizeId:pz.id,no:w.no,name:w.name,title:w.title,status:'won',time:t}));
     if(ws.length<need)setTimeout(()=>alert(`可抽人數不足，只抽出 ${ws.length} 名`),900);
     save();justDrew=true;document.getElementById('altar').classList.remove('casting');renderStage();renderGrid(true);return;
   }
-  const pl=pool();
+  const pl=pool(pz.id);
   if(!pl.length){alert('沒有可抽的人了');return}
   const need=pz.qty-wonOf(pz.id).length;
   if(need<=0){alert('這個獎項已經抽完');return}
@@ -426,7 +426,7 @@ function drawToggle(){
 function redrawOne(rid){
   if(rolling||reRolling)return;const pz=selPrize();
   const idx=S.results.findIndex(x=>x.id===rid);if(idx<0)return;const old=S.results[idx];
-  const pl=pool().filter(p=>p.no!==old.no);if(!pl.length){alert('沒有可抽的人了');return}
+  const pl=pool(pz.id).filter(p=>p.no!==old.no);if(!pl.length){alert('沒有可抽的人了');return}
   if(!confirm(`${old.no} ${old.name} 不在場，確定重抽？`))return;
   old.status='void';
   const w=pl[cryptoRand(pl.length)];
@@ -452,8 +452,8 @@ function renderStage(keepRoller){
   const done=wonOf(pz.id).length;
   document.getElementById('orbAward').textContent=pz.award;
   document.getElementById('orbItem').textContent=pz.item+(pz.qty>1?`（${pz.qty} 名）`:'');
-  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名｜可抽人數 ${pool().length} 人`;
-  if(!rolling&&!reRolling){document.getElementById('orbAct').textContent=done>=pz.qty?'已抽完':'✦ 點擊施法 ✦';btn.disabled=done>=pz.qty||!pool().length}
+  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名｜可抽人數 ${pool(pz.id).length} 人`;
+  if(!rolling&&!reRolling){document.getElementById('orbAct').textContent=done>=pz.qty?'已抽完':'✦ 點擊施法 ✦';btn.disabled=done>=pz.qty||!pool(pz.id).length}
   const vd=S.results.filter(r=>r.prizeId===pz.id&&r.status==='void');
   document.getElementById('stageWinners').innerHTML=vd.length?'不在場：'+vd.map(r=>`<span class="void">${esc(r.no)} ${esc(r.name)}</span>`).join(''):'';
   if(!rolling&&!reRolling&&!keepRoller)renderGrid(false);

@@ -289,10 +289,12 @@ await ticks();
     { id: 'x2', prizeId: 'p1', no: '002', name: '乙', title: '', status: 'void', time: '' }
   ];
   A.S.allowRepeat = false;
-  check('不重複中獎：中獎+不在場都排除', !A.pool().some(p => ['001', '002'].includes(p.no)));
+  check('不重複中獎：同獎項中獎+不在場都排除', !A.pool('p1').some(p => ['001', '002'].includes(p.no)));
+  check('重抽後下一階段可再參加：不在場者可抽其他獎項',
+    A.pool('p2').some(p => p.no === '002') && !A.pool('p2').some(p => p.no === '001'));
   A.S.allowRepeat = true;
-  check('可重複中獎：中獎可再抽、不在場仍排除',
-    A.pool().some(p => p.no === '001') && !A.pool().some(p => p.no === '002'));
+  check('可重複中獎：中獎可再抽、同獎項不在場仍排除',
+    A.pool('p1').some(p => p.no === '001') && !A.pool('p1').some(p => p.no === '002'));
   A.S.allowRepeat = false; A.S.results = [];
 
   // 亂數
@@ -334,8 +336,8 @@ await ticks();
     !A.wonOf('p1').some(r => r.no === A.wonOf('p2')[0].no));
   await F.runTimers(); await ticks();
 
-  // 臨時加碼：活動中新增獎項再抽，已中獎與不在場者都不能重複得獎
-  const beforeBonus = new Set(A.S.results.map(r => r.no)); // 中獎+不在場
+  // 臨時加碼：活動中新增獎項再抽，已中獎者不能重複得獎（不在場者下一階段可再參加）
+  const beforeBonus = new Set(A.S.results.filter(r => r.status === 'won').map(r => r.no));
   A.addPrize();
   const bonusIdx = A.S.prizes.length - 1;
   A.updPrize(bonusIdx, 'award', '加碼獎'); A.updPrize(bonusIdx, 'qty', '3');
@@ -345,13 +347,13 @@ await ticks();
   const bonusWon = A.wonOf(bonusId);
   check('加碼獎項：抽出 3 名且彼此不重複',
     bonusWon.length === 3 && new Set(bonusWon.map(r => r.no)).size === 3);
-  check('加碼獎項：不與先前中獎/不在場者重複',
+  check('加碼獎項：不與先前中獎者重複',
     bonusWon.every(r => !beforeBonus.has(r.no)));
   await F.runTimers(); await ticks();
   check('加碼獎項：結果同步後端', B.get().data.results.filter(r => r.prizeId === bonusId).length === 3);
 
   // 臨時加碼數量：已抽完的獎項增加名額再抽，補抽者也不能重複
-  const beforeQty = new Set(A.S.results.map(r => r.no));
+  const beforeQty = new Set(A.S.results.filter(r => r.status === 'won').map(r => r.no));
   A.updPrize(1, 'qty', '2'); // 二獎 1 -> 2 名
   A.pickPrize('p2');
   A.drawToggle(); A.drawToggle();
