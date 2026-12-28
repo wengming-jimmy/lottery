@@ -296,7 +296,10 @@ async function cloudLoad(manual){
   if(!API){stat('本機模式');return}
   stat('☁ 讀取試算表…');
   try{const r=await (await fetch(API)).json();
-    if(r.ok){EV=r.data.events||[];delete r.data.events;S=r.data;localStorage.setItem(KEY,JSON.stringify(S));renderAll();stat('☁ 已連線試算表');if(manual)alert('已從試算表重新載入')}
+    if(r.ok){EV=r.data.events||[];delete r.data.events;
+      try{const bak=JSON.parse(localStorage.getItem(KEY)||'null');
+        if(bak&&bak.eventId===r.data.eventId)(r.data.prizes||[]).forEach(pz=>{if(!pz.titles){const b=(bak.prizes||[]).find(x=>x.id===pz.id);if(b&&b.titles)pz.titles=b.titles}})}catch(e){}
+      S=r.data;localStorage.setItem(KEY,JSON.stringify(S));renderAll();stat('☁ 已連線試算表');if(manual)alert('已從試算表重新載入')}
     else stat('⚠ 讀取失敗')}
   catch(e){stat('⚠ 離線，使用本機資料')}
 }

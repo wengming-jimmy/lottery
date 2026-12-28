@@ -99,13 +99,14 @@ const B = makeBackend();
       { no: '005', name: '戊', title: '' }, { no: '006', name: '己', title: '' }
     ],
     prizes: [
-      { id: 'p1', award: '頭獎', item: '禮物A', qty: 2, redraw: true },
+      { id: 'p1', award: '頭獎', item: '禮物A', qty: 2, redraw: true, titles: '會長、主席' },
       { id: 'p2', award: '二獎', item: '禮物B', qty: 1, redraw: false }
     ],
     results: []
   };
   const s = B.post({ action: 'saveAll', password: 'test-pw', data });
   check('saveAll ok 並回活動清單', s.ok && s.events.length === 1 && s.events[0].id === 'ev1');
+  check('限職稱存回試算表後讀回不消失', B.get().data.prizes[0].titles === '會長、主席');
   check('名單鏡像寫入試算表', B.sheets.get('名單').data.length === 7 && B.sheets.get('名單').data[1][1] === '甲');
   check('設定鏡像保留密碼欄位', B.sheets.get('設定').data.some(r => r[0] === 'adminPassword'));
   const back = B.post({ action: 'getEvent', password: 'test-pw', id: 'ev1' });

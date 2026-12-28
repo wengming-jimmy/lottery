@@ -31,7 +31,8 @@ function load() {
     prizes: rows(T.prizes).map(r => ({
       id: r[0], award: r[1], item: r[2],
       qty: Number(r[3]) || 1,
-      redraw: String(r[4]).toUpperCase() !== 'FALSE'
+      redraw: String(r[4]).toUpperCase() !== 'FALSE',
+      titles: r[5] || ''
     })),
     results: rows(T.results).map(r => ({
       id: r[0], prizeId: r[1], no: r[4], name: r[5], title: r[6], time: r[7],
@@ -62,8 +63,8 @@ function saveAll(d) {
   ]);
   write(T.people, ['號碼', '姓名', '職稱'],
     d.participants.map(p => [p.no, p.name, p.title]));
-  write(T.prizes, ['id', '獎項名稱', '品名', '數量', '可重抽'],
-    d.prizes.map(p => [p.id, p.award, p.item, String(p.qty), p.redraw ? 'TRUE' : 'FALSE']));
+  write(T.prizes, ['id', '獎項名稱', '品名', '數量', '可重抽', '限職稱'],
+    d.prizes.map(p => [p.id, p.award, p.item, String(p.qty), p.redraw ? 'TRUE' : 'FALSE', p.titles || '']));
   const pz = {};
   d.prizes.forEach(p => pz[p.id] = p);
   write(T.results, ['id', 'prizeId', '獎項', '品名', '號碼', '姓名', '職稱', '時間', '狀態'],
