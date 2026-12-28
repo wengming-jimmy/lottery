@@ -354,7 +354,15 @@ function pool(pid){const ex=excludedNos(pid);const pz=S.prizes.find(p=>p.id===pi
   return S.participants.filter(p=>!ex.has(p.no)&&(!keys.length||keys.some(k=>String(p.title||'').includes(k))))}
 
 // ===== 後台 =====
-function saveEventName(){S.eventName=document.getElementById('eventName').value.trim()||'摸彩活動';save();renderAll();alert('已儲存')}
+function saveEventName(){
+  S.eventName=document.getElementById('eventName').value.trim()||'摸彩活動';
+  (document.querySelectorAll?document.querySelectorAll('#prizeTable input[data-k]'):[]).forEach(inp=>{
+    const pz=S.prizes[+inp.dataset.i];if(!pz)return;const k=inp.dataset.k;
+    if(k==='redraw')pz.redraw=inp.checked;
+    else if(k==='qty')pz.qty=Math.max(1,parseInt(inp.value)||1);
+    else pz[k]=inp.value;
+  });
+  save();renderAll();alert('已儲存（含獎項與限職稱設定）')}
 function parseRows(rows){
   rows=rows.map(r=>r.map(c=>String(c??'').trim())).filter(r=>r.some(c=>c));
   if(rows.length&&/號碼|編號|姓名|職稱|no|name/i.test(rows[0].join('')))rows.shift();
@@ -503,11 +511,11 @@ function renderAll(){
   const st={};S.results.forEach(r=>{const pz=S.prizes.find(p=>p.id===r.prizeId);st[r.no]=r.status==='void'?'不在場':('中 '+(pz?pz.award:''))});
   document.getElementById('pTable').innerHTML=S.participants.map((p,i)=>`<tr><td>${esc(p.no)}</td><td>${esc(p.name)}</td><td>${esc(p.title)}</td><td>${esc(st[p.no]||'')}</td><td><button class="btn gray" style="padding:3px 8px" onclick="delParticipant(${i})">刪</button></td></tr>`).join('')||'<tr><td colspan=5 class="muted">尚未匯入名單</td></tr>';
   document.getElementById('prizeTable').innerHTML=S.prizes.map((p,i)=>`<tr>
-    <td><input type="text" value="${esc(p.award)}" onchange="updPrize(${i},'award',this.value)" style="width:100%"></td>
-    <td><input type="text" value="${esc(p.item)}" onchange="updPrize(${i},'item',this.value)" style="width:100%"></td>
-    <td><input type="number" min="1" value="${p.qty}" onchange="updPrize(${i},'qty',this.value)" style="width:75px"></td>
-    <td style="text-align:center"><input type="checkbox" ${p.redraw?'checked':''} onchange="updPrize(${i},'redraw',this.checked)"></td>
-    <td><input type="text" value="${esc(p.titles||'')}" placeholder="例：總監、副協調長" onchange="updPrize(${i},'titles',this.value)" style="width:100%"></td>
+    <td><input type="text" value="${esc(p.award)}" data-i="${i}" data-k="award" onchange="updPrize(${i},'award',this.value)" style="width:100%"></td>
+    <td><input type="text" value="${esc(p.item)}" data-i="${i}" data-k="item" onchange="updPrize(${i},'item',this.value)" style="width:100%"></td>
+    <td><input type="number" min="1" value="${p.qty}" data-i="${i}" data-k="qty" onchange="updPrize(${i},'qty',this.value)" style="width:75px"></td>
+    <td style="text-align:center"><input type="checkbox" ${p.redraw?'checked':''} data-i="${i}" data-k="redraw" onchange="updPrize(${i},'redraw',this.checked)"></td>
+    <td><input type="text" value="${esc(p.titles||'')}" placeholder="例：總監、副協調長" data-i="${i}" data-k="titles" onchange="updPrize(${i},'titles',this.value)" style="width:100%"></td>
     <td>${wonOf(p.id).length}</td>
     <td><button class="btn gray" style="padding:3px 8px" onclick="movePrize(${i},-1)">↑</button> <button class="btn gray" style="padding:3px 8px" onclick="movePrize(${i},1)">↓</button> <button class="btn gray" style="padding:3px 8px" onclick="delPrize(${i})">刪除</button></td></tr>`).join('');
   document.getElementById('resultTable').innerHTML=S.prizes.flatMap(pz=>S.results.filter(r=>r.prizeId===pz.id).map(r=>`<tr class="${r.status==='void'?'void':''}"><td>${esc(pz.award)}</td><td>${esc(pz.item)}</td><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.title)}</td><td>${esc(r.time)}</td><td>${r.status==='void'?'不在場':'中獎'}</td></tr>`)).join('')||'<tr><td colspan=7 class="muted">尚無紀錄</td></tr>';
