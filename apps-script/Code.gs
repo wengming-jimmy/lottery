@@ -38,6 +38,7 @@ function load() {
       id: r[0], prizeId: r[1], no: r[4], name: r[5], title: r[6], time: r[7],
       status: r[8] === '不在場' ? 'void' : 'won'
     })),
+    remoteCmd: st.remoteCmd || '',
     events: listEvents()
   };
 }
@@ -54,12 +55,13 @@ function write(n, header, data) {
 function saveAll(d) {
   delete d.events;
   if (!d.eventId) d.eventId = Utilities.getUuid().slice(0, 8);
-  const pw = settings().adminPassword;
+  const st = settings();
   write(T.settings, ['項目', '值'], [
     ['eventName', d.eventName],
     ['allowRepeat', d.allowRepeat ? 'TRUE' : 'FALSE'],
-    ['adminPassword', pw],
-    ['eventId', d.eventId]
+    ['adminPassword', st.adminPassword],
+    ['eventId', d.eventId],
+    ['remoteCmd', st.remoteCmd || '']
   ]);
   write(T.people, ['號碼', '姓名', '職稱'],
     d.participants.map(p => [p.no, p.name, p.title]));
@@ -144,6 +146,17 @@ function doPost(e) {
       return out({ok: false, error: 'auth'});
     }
     if (b.action === 'check') return out({ok: true});
+    if (b.action === 'command') {
+      const st = settings();
+      write(T.settings, ['項目', '值'], [
+        ['eventName', st.eventName || '摸彩活動'],
+        ['allowRepeat', st.allowRepeat || 'FALSE'],
+        ['adminPassword', st.adminPassword],
+        ['eventId', st.eventId || ''],
+        ['remoteCmd', JSON.stringify(b.cmd || {})]
+      ]);
+      return out({ok: true});
+    }
     if (b.action === 'saveAll') { saveAll(b.data); return out({ok: true, events: listEvents()}); }
     if (b.action === 'getEvent') {
       const d = getEvent(b.id);

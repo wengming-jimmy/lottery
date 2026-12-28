@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>摸彩遠端遙控</title>
+<script src="config.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;color:#f3e7c3;font-family:"Noto Serif TC","PMingLiU","Microsoft JhengHei",serif;
+    background:radial-gradient(ellipse at 50% 0%,#3a1a78 0%,#1b0b40 45%,#07021a 100%) fixed}
+  .wrap{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+  h1{text-align:center;margin:0;font-size:clamp(22px,6vw,34px);color:#ffe9a8;letter-spacing:2px;text-shadow:0 0 12px #d4af37,0 0 28px #9b59ff}
+  .sub{text-align:center;opacity:.75;letter-spacing:4px;margin:6px 0 20px}
+  .card{border:1px solid rgba(212,175,55,.5);border-radius:14px;background:rgba(20,8,50,.55);padding:16px;margin:14px 0}
+  input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1px solid #d4af37;background:rgba(0,0,0,.35);color:#fff;text-align:center;font-family:inherit}
+  .btn{display:block;width:100%;margin-top:12px;font-size:19px;padding:13px;border-radius:24px;border:1px solid #d4af37;
+    background:linear-gradient(135deg,#d4af37,#f7e08a);color:#2a0f55;font-weight:bold;cursor:pointer;font-family:inherit}
+  .big{font-size:34px;padding:30px 10px;border-radius:20px;letter-spacing:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:16px;padding:9px 14px;border-radius:20px;border:1px solid rgba(212,175,55,.65);
+    background:rgba(255,255,255,.06);color:#f3e7c3;cursor:pointer;font-family:inherit}
+  .chip.on{background:linear-gradient(135deg,#d4af37,#f7e08a);color:#2a0f55;font-weight:bold}
+  .chip.done{opacity:.45}
+  .msg{text-align:center;min-height:24px;margin:10px 0;color:#ffe9a8}
+  .muted{opacity:.7;font-size:14px;line-height:1.7}
+  #main{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">摸彩遠端遙控</h1>
+  <div class="sub">✦ 手機遙控・電視牆顯示 ✦</div>
+
+  <div class="card" id="login">
+    <p class="muted">輸入管理密碼進入遙控（與後台同一組）。投影電腦要先打開抽獎頁並通過前台密碼門，手機按開始／停止，電視牆畫面會跟著動（約 1–2 秒延遲）。</p>
+    <input id="pw" type="password" placeholder="管理密碼" onkeydown="if(event.key==='Enter')enter()">
+    <button class="btn" onclick="enter()">進入遙控</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <div id="main">
+    <div class="card">
+      <div class="muted" style="margin-bottom:10px">先選獎項，再按開始／停止：</div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <button class="btn big" id="toggleBtn" onclick="sendToggle()">▶ 開始</button>
+    <div class="msg" id="msg"></div>
+    <div class="card"><div class="muted" id="status">讀取中…</div></div>
+  </div>
+</div>
+<script>
+const API=(window.LOTTERY_API||'').trim();
+let PW=localStorage.getItem('lottery_pw')||'', S=null, selId=null, rolling=false;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function post(body){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  return r.json();
+}
+async function enter(){
+  const v=document.getElementById('pw').value.trim()||PW;
+  if(!v){document.getElementById('loginMsg').textContent='請輸入管理密碼';return}
+  try{
+    const r=await post({action:'check',password:v});
+    if(!r.ok){document.getElementById('loginMsg').textContent='密碼不對';return}
+    PW=v;localStorage.setItem('lottery_pw',v);
+    document.getElementById('login').style.display='none';
+    document.getElementById('main').style.display='block';
+    await refresh();setInterval(refresh,4000);
+  }catch(e){document.getElementById('loginMsg').textContent='連不上後端，請檢查網路'}
+}
+async function refresh(){
+  try{
+    const r=await (await fetch(API)).json();if(!r.ok)return;
+    S=r.data;document.getElementById('title').textContent=S.eventName;
+    if(!selId||!S.prizes.some(p=>p.id===selId)){
+      const nx=S.prizes.find(p=>S.results.filter(x=>x.prizeId===p.id&&x.status==='won').length<p.qty)||S.prizes[0];
+      selId=nx?nx.id:null;
+    }
+    document.getElementById('chips').innerHTML=S.prizes.map(p=>{
+      const d=S.results.filter(x=>x.prizeId===p.id&&x.status==='won').length;
+      return `<button class="chip ${p.id===selId?'on':''} ${d>=p.qty?'done':''}" onclick="selId='${p.id}';refresh()">${esc(p.award)}（${d}/${p.qty}）</button>`;
+    }).join('');
+    const last=S.results.filter(x=>x.status==='won').slice(-5).reverse();
+    document.getElementById('status').innerHTML=
+      `參與 ${S.participants.length} 人・已抽出 ${S.results.filter(x=>x.status==='won').length} 名<br>`+
+      (last.length?'最近中獎：'+last.map(x=>esc(x.name)).join('、'):'尚無中獎紀錄');
+  }catch(e){}
+}
+async function sendToggle(){
+  if(!selId)return;
+  const btn=document.getElementById('toggleBtn');btn.disabled=true;
+  try{
+    const r=await post({action:'command',password:PW,cmd:{ts:Date.now(),action:'toggle',prizeId:selId}});
+    if(r.ok){rolling=!rolling;btn.textContent=rolling?'■ 停止':'▶ 開始';
+      document.getElementById('msg').textContent=rolling?'已送出開始，電視牆轉動中…':'已送出停止，開獎！';}
+    else document.getElementById('msg').textContent='送出失敗（密碼可能已變更）';
+  }catch(e){document.getElementById('msg').textContent='送出失敗，請檢查網路'}
+  btn.disabled=false;setTimeout(refresh,2500);
+}
+if(PW)document.getElementById('pw').placeholder='已記住密碼，直接按進入';
+</script>
+</body>
+</html>

@@ -296,7 +296,7 @@ async function cloudLoad(manual){
   if(!API){stat('本機模式');return}
   stat('☁ 讀取試算表…');
   try{const r=await (await fetch(API)).json();
-    if(r.ok){EV=r.data.events||[];delete r.data.events;
+    if(r.ok){EV=r.data.events||[];delete r.data.events;noteRemoteCmd(r.data.remoteCmd);delete r.data.remoteCmd;
       try{const bak=JSON.parse(localStorage.getItem(KEY)||'null');
         if(bak&&bak.eventId===r.data.eventId)(r.data.prizes||[]).forEach(pz=>{if(!pz.titles){const b=(bak.prizes||[]).find(x=>x.id===pz.id);if(b&&b.titles)pz.titles=b.titles}})}catch(e){}
       S=r.data;localStorage.setItem(KEY,JSON.stringify(S));renderAll();stat('☁ 已連線試算表');if(manual)alert('已從試算表重新載入')}
@@ -534,11 +534,24 @@ let gateOpen=false;
 function gateHash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h}
 function gateEnter(){
   const v=document.getElementById('gatePw').value.trim();
-  if(gateHash('lottery-gate:'+v)===2607408774){gateOpen=true;document.getElementById('gate').classList.add('hide');
+  if(gateHash('lottery-gate:'+v)===2607408774){gateOpen=true;startRemote();document.getElementById('gate').classList.add('hide');
     try{sessionStorage.setItem('lottery_gate','1')}catch(e){} fit();}
   else{document.getElementById('gateErr').textContent='密碼不對，請再試一次';document.getElementById('gatePw').value=''}
 }
-try{if(sessionStorage.getItem('lottery_gate')==='1'){gateOpen=true;document.getElementById('gate').classList.add('hide')}}catch(e){}
+try{if(sessionStorage.getItem('lottery_gate')==='1'){gateOpen=true;startRemote();document.getElementById('gate').classList.add('hide')}}catch(e){}
+// ===== 手機遠端遙控（remote.html 下指令，這台投影電腦執行）=====
+let lastCmdTs=Date.now();
+function noteRemoteCmd(raw){try{const c=JSON.parse(raw||'{}');if(c.ts&&c.ts>lastCmdTs)lastCmdTs=c.ts}catch(e){}}
+async function pollRemote(){
+  if(!API||!gateOpen)return;
+  try{const r=await (await fetch(API)).json();if(!r.ok)return;
+    const c=JSON.parse(r.data.remoteCmd||'{}');
+    if(c.ts&&c.ts>lastCmdTs){lastCmdTs=c.ts;
+      if(c.prizeId&&S.prizes.some(p=>p.id===c.prizeId))pickPrize(c.prizeId);
+      if(c.action==='toggle')drawToggle();
+    }}catch(e){}
+}
+let remoteTimer=null;function startRemote(){if(!remoteTimer)remoteTimer=setInterval(pollRemote,1500)}
 fit();loop();renderAll();cloudLoad();
 </script>
 </body>
