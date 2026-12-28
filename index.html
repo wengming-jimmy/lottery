@@ -454,7 +454,7 @@ function renderStage(keepRoller){
   const done=wonOf(pz.id).length;
   document.getElementById('orbAward').textContent=pz.award;
   document.getElementById('orbItem').textContent=pz.item+(pz.qty>1?`（${pz.qty} 名）`:'');
-  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名｜可抽人數 ${pool(pz.id).length} 人`+(titleKeys(pz).length?`（限職稱：${titleKeys(pz).join('、')}）`:'');
+  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名`;
   if(!rolling&&!reRolling){document.getElementById('orbAct').textContent=done>=pz.qty?'已抽完':'✦ 點擊施法 ✦';btn.disabled=done>=pz.qty||!pool(pz.id).length}
   const vd=S.results.filter(r=>r.prizeId===pz.id&&r.status==='void');
   document.getElementById('stageWinners').innerHTML=vd.length?'不在場：'+vd.map(r=>`<span class="void">${esc(r.no)} ${esc(r.name)}</span>`).join(''):'';
