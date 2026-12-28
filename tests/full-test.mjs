@@ -297,6 +297,13 @@ await ticks();
     A.pool('p1').some(p => p.no === '001') && !A.pool('p1').some(p => p.no === '002'));
   A.S.allowRepeat = false; A.S.results = [];
 
+  // 限職稱：只有職稱含關鍵字的人能參加該獎項，空白＝全部
+  A.S.participants.forEach((x,i)=>x.title=['總監','GST副協調長','會長','工作人員',''][i]||'工作人員');
+  A.S.prizes[0].titles='總監、副協調長';
+  check('限職稱：頭獎只含職稱有關鍵字者', A.pool('p1').map(x=>x.no).join()===A.S.participants.slice(0,2).map(x=>x.no).join());
+  check('限職稱空白：全部人都能參加', A.pool('p2').length===A.S.participants.length);
+  A.S.prizes[0].titles='';
+
   // 亂數
   check('cryptoRand 範圍', Array.from({ length: 200 }, () => A.cryptoRand(6)).every(n => n >= 0 && n < 6));
   const picked = A.pickN(A.S.participants, 4);

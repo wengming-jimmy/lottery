@@ -194,9 +194,9 @@
 
   <div class="card">
     <h2>獎項設定</h2>
-    <p class="muted">順序就是抽獎畫面的順序。「可重抽」打勾時，中獎人不在場可作廢重抽。</p>
+    <p class="muted">順序就是抽獎畫面的順序。「可重抽」打勾時，中獎人不在場可作廢重抽。「限職稱」填關鍵字（多個用、分隔），只有職稱欄位含有其中一個關鍵字的人才能參加這個獎項；空白＝全部人都能參加。例：頭獎限職稱填「總監、副協調長」，就只有職稱含總監或副協調長的人能抽頭獎。</p>
     <table>
-      <thead><tr><th>獎項名稱</th><th>品名</th><th style="width:90px">數量</th><th style="width:70px">可重抽</th><th style="width:90px">已抽出</th><th style="width:150px"></th></tr></thead>
+      <thead><tr><th>獎項名稱</th><th>品名</th><th style="width:90px">數量</th><th style="width:70px">可重抽</th><th>限職稱（空白＝全部）</th><th style="width:90px">已抽出</th><th style="width:150px"></th></tr></thead>
       <tbody id="prizeTable"></tbody>
     </table>
     <div class="row" style="margin-top:10px"><button class="btn" onclick="addPrize()">＋ 新增獎項</button></div>
@@ -328,7 +328,9 @@ function excludedNos(pid){ // 已中獎的人；不在場只排除同一個獎�
   S.results.forEach(r=>{if((r.status==='void'&&r.prizeId===pid)||(r.status==='won'&&!S.allowRepeat))set.add(r.no)});
   return set;
 }
-function pool(pid){const ex=excludedNos(pid);return S.participants.filter(p=>!ex.has(p.no))}
+function titleKeys(pz){return String(pz&&pz.titles||'').split(/[,，、;；]/).map(x=>x.trim()).filter(Boolean)}
+function pool(pid){const ex=excludedNos(pid);const pz=S.prizes.find(p=>p.id===pid);const keys=titleKeys(pz);
+  return S.participants.filter(p=>!ex.has(p.no)&&(!keys.length||keys.some(k=>String(p.title||'').includes(k))))}
 
 // ===== 後台 =====
 function saveEventName(){S.eventName=document.getElementById('eventName').value.trim()||'摸彩活動';save();renderAll();alert('已儲存')}
@@ -375,7 +377,7 @@ function clearParticipants(){if(confirm('確定清空名單？'))setParticipants
 function delParticipant(i){S.participants.splice(i,1);save();renderAll()}
 function downloadTemplate(){dl('名單範例.csv','\uFEFF號碼,姓名,職稱\n001,王小明,會長\n002,陳大華,秘書\n')}
 
-function addPrize(){S.prizes.push({id:uid(),award:'新獎項',item:'',qty:1,redraw:true});save();renderAll()}
+function addPrize(){S.prizes.push({id:uid(),award:'新獎項',item:'',qty:1,redraw:true,titles:''});save();renderAll()}
 function updPrize(i,k,v){const p=S.prizes[i];if(k==='qty'){v=Math.max(1,parseInt(v)||1);if(v<wonOf(p.id).length){alert('數量不能少於已抽出人數');renderAll();return}}p[k]=v;save();renderStage()}
 function movePrize(i,d){const j=i+d;if(j<0||j>=S.prizes.length)return;[S.prizes[i],S.prizes[j]]=[S.prizes[j],S.prizes[i]];save();renderAll()}
 function delPrize(i){const p=S.prizes[i];if(!confirm(`刪除「${p.award}」？${wonOf(p.id).length?'此獎項的中獎紀錄也會刪除。':''}`))return;S.results=S.results.filter(r=>r.prizeId!==p.id);S.prizes.splice(i,1);save();renderAll()}
@@ -452,7 +454,7 @@ function renderStage(keepRoller){
   const done=wonOf(pz.id).length;
   document.getElementById('orbAward').textContent=pz.award;
   document.getElementById('orbItem').textContent=pz.item+(pz.qty>1?`（${pz.qty} 名）`:'');
-  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名｜可抽人數 ${pool(pz.id).length} 人`;
+  document.getElementById('remainInfo').textContent=`已抽出 ${done} 名，尚餘 ${pz.qty-done} 名｜可抽人數 ${pool(pz.id).length} 人`+(titleKeys(pz).length?`（限職稱：${titleKeys(pz).join('、')}）`:'');
   if(!rolling&&!reRolling){document.getElementById('orbAct').textContent=done>=pz.qty?'已抽完':'✦ 點擊施法 ✦';btn.disabled=done>=pz.qty||!pool(pz.id).length}
   const vd=S.results.filter(r=>r.prizeId===pz.id&&r.status==='void');
   document.getElementById('stageWinners').innerHTML=vd.length?'不在場：'+vd.map(r=>`<span class="void">${esc(r.no)} ${esc(r.name)}</span>`).join(''):'';
@@ -484,6 +486,7 @@ function renderAll(){
     <td><input type="text" value="${esc(p.item)}" onchange="updPrize(${i},'item',this.value)" style="width:100%"></td>
     <td><input type="number" min="1" value="${p.qty}" onchange="updPrize(${i},'qty',this.value)" style="width:75px"></td>
     <td style="text-align:center"><input type="checkbox" ${p.redraw?'checked':''} onchange="updPrize(${i},'redraw',this.checked)"></td>
+    <td><input type="text" value="${esc(p.titles||'')}" placeholder="例：總監、副協調長" onchange="updPrize(${i},'titles',this.value)" style="width:100%"></td>
     <td>${wonOf(p.id).length}</td>
     <td><button class="btn gray" style="padding:3px 8px" onclick="movePrize(${i},-1)">↑</button> <button class="btn gray" style="padding:3px 8px" onclick="movePrize(${i},1)">↓</button> <button class="btn gray" style="padding:3px 8px" onclick="delPrize(${i})">刪除</button></td></tr>`).join('');
   document.getElementById('resultTable').innerHTML=S.prizes.flatMap(pz=>S.results.filter(r=>r.prizeId===pz.id).map(r=>`<tr class="${r.status==='void'?'void':''}"><td>${esc(pz.award)}</td><td>${esc(pz.item)}</td><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.title)}</td><td>${esc(r.time)}</td><td>${r.status==='void'?'不在場':'中獎'}</td></tr>`)).join('')||'<tr><td colspan=7 class="muted">尚無紀錄</td></tr>';
