@@ -79,13 +79,17 @@ async function refresh(){
     }
     document.getElementById('chips').innerHTML=S.prizes.map(p=>{
       const d=S.results.filter(x=>x.prizeId===p.id&&x.status==='won').length;
-      return `<button class="chip ${p.id===selId?'on':''} ${d>=p.qty?'done':''}" onclick="selId='${p.id}';refresh()">${esc(p.award)}（${d}/${p.qty}）</button>`;
+      return `<button class="chip ${p.id===selId?'on':''} ${d>=p.qty?'done':''}" onclick="pickRemote('${p.id}')">${esc(p.award)}（${d}/${p.qty}）</button>`;
     }).join('');
     const last=S.results.filter(x=>x.status==='won').slice(-5).reverse();
     document.getElementById('status').innerHTML=
       `參與 ${S.participants.length} 人・已抽出 ${S.results.filter(x=>x.status==='won').length} 名<br>`+
       (last.length?'最近中獎：'+last.map(x=>esc(x.name)).join('、'):'尚無中獎紀錄');
   }catch(e){}
+}
+async function pickRemote(id){selId=id;refresh();
+  try{await post({action:'command',password:PW,cmd:{ts:Date.now(),action:'select',prizeId:id}});
+    document.getElementById('msg').textContent='已切換獎項，電視牆同步中…';}catch(e){}
 }
 async function sendToggle(){
   if(!selId)return;
