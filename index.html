@@ -117,9 +117,27 @@
   .card.pop{animation:reveal .8s ease-out}
   .card .rd{display:inline-block;margin-top:.8vh;font-size:max(12px,calc(var(--f)*2.6vh));border:1px solid #d4af37;background:linear-gradient(135deg,rgba(212,175,55,.25),rgba(155,89,255,.35));color:#ffe9a8;border-radius:20px;padding:.4vh 1.2vw;cursor:pointer;font-family:inherit;box-shadow:0 0 10px rgba(212,175,55,.4)}
   .card .rd:hover{background:linear-gradient(135deg,#d4af37,#f7e08a);color:#2a0f55}
+  /* ===== 前台密碼門 ===== */
+  #gate{position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 50% 35%,#3b1470 0%,#1c0538 55%,#0d0221 100%);display:flex;align-items:center;justify-content:center;padding:20px}
+  #gate.hide{display:none}
+  .gateBox{text-align:center;max-width:520px;width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.65);border-radius:18px;padding:36px 28px;box-shadow:0 0 30px rgba(155,89,255,.45)}
+  .gateBox .gSub{color:#e9d8a6;letter-spacing:4px;font-size:15px}
+  .gateBox h1{color:#ffe9a8;font-size:clamp(26px,5vw,40px);margin:14px 0 6px;text-shadow:0 0 16px #d4af37}
+  .gateBox p{color:#d8c9f5;margin:8px 0 20px}
+  .gateBox input{width:min(280px,80%);text-align:center;font-size:24px;letter-spacing:8px;padding:10px;border-radius:10px;border:1px solid #d4af37;background:rgba(0,0,0,.35);color:#fff;font-family:inherit}
+  .gateBox button{display:block;margin:18px auto 0;font-size:19px;padding:11px 44px;border-radius:24px;border:1px solid #d4af37;background:linear-gradient(135deg,#d4af37,#f7e08a);color:#2a0f55;cursor:pointer;font-family:inherit;font-weight:bold}
+  #gateErr{color:#ff9ad5;min-height:22px;margin-top:12px}
 </style>
 </head>
 <body>
+<div id="gate"><div class="gateBox">
+  <div class="gSub">✦ 目前專案 ✦</div>
+  <h1 id="gateEvent">載入中…</h1>
+  <p>請輸入密碼進入抽獎系統</p>
+  <input id="gatePw" type="password" inputmode="numeric" autocomplete="off" placeholder="密碼" onkeydown="if(event.key==='Enter')gateEnter()">
+  <button onclick="gateEnter()">進入</button>
+  <div id="gateErr"></div>
+</div></div>
 <nav>
   <button data-p="drawPage" class="active">🎁 抽獎畫面</button>
   <button data-p="adminPage">⚙️ 後台設定</button>
@@ -445,7 +463,7 @@ function redrawOne(rid){
 
 // ===== 畫面 =====
 function renderStage(keepRoller){
-  document.getElementById('stageTitle').textContent=S.eventName;document.title=S.eventName+' 摸彩';
+  document.getElementById('stageTitle').textContent=S.eventName;document.getElementById('gateEvent').textContent=S.eventName;document.title=S.eventName+' 摸彩';
   if(!selPrize()){const nx=S.prizes.find(p=>wonOf(p.id).length<p.qty)||S.prizes[0];selId=nx?nx.id:null}
   document.getElementById('prizeChips').innerHTML=S.prizes.map(p=>{const d=wonOf(p.id).length;
     return `<button class="chip ${p.id===selId?'on':''} ${d>=p.qty?'done':''}" onclick="pickPrize('${p.id}')">${esc(p.award)}（${d}/${p.qty}）</button>`}).join('');
@@ -499,7 +517,17 @@ function exportResults(){
   dl(`${S.eventName}_中獎名單.csv`,out);
 }
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;a.click()}
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&document.getElementById('drawPage').classList.contains('active')&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();if(!document.getElementById('drawBtn').disabled||rolling)drawToggle()}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&gateOpen&&document.getElementById('drawPage').classList.contains('active')&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();if(!document.getElementById('drawBtn').disabled||rolling)drawToggle()}});
+// ===== 前台密碼門 =====
+let gateOpen=false;
+function gateHash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h}
+function gateEnter(){
+  const v=document.getElementById('gatePw').value.trim();
+  if(gateHash('lottery-gate:'+v)===2607408774){gateOpen=true;document.getElementById('gate').classList.add('hide');
+    try{sessionStorage.setItem('lottery_gate','1')}catch(e){} fit();}
+  else{document.getElementById('gateErr').textContent='密碼不對，請再試一次';document.getElementById('gatePw').value=''}
+}
+try{if(sessionStorage.getItem('lottery_gate')==='1'){gateOpen=true;document.getElementById('gate').classList.add('hide')}}catch(e){}
 fit();loop();renderAll();cloudLoad();
 </script>
 </body>

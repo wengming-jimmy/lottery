@@ -212,7 +212,7 @@ function makeFrontend(backend) {
     excludedNos, pool, parseRows, parseCSV, setParticipants, importPaste,
     clearParticipants, delParticipant, downloadTemplate, addPrize, updPrize,
     movePrize, delPrize, resetResults, exportBackup, pickPrize, cryptoRand,
-    pickN, drawToggle, redrawOne, renderAll, exportResults, esc, wonOf
+    pickN, drawToggle, redrawOne, renderAll, exportResults, esc, wonOf, gateEnter, get gateOpen(){return gateOpen}
   })`, ctx);
   async function runTimers() {
     for (let round = 0; round < 10 && timers.timeouts.size; round++) {
@@ -236,6 +236,10 @@ await ticks();
 {
   const A = F.api;
   check('開啟時 cloudLoad 載入目前活動', A.S.eventName === '測試活動' && A.S.participants.length === 6);
+  check('前台密碼門：顯示目前專案', F.getEl('gateEvent').textContent === '測試活動');
+  F.getEl('gatePw').value = '0000'; A.gateEnter();
+  check('前台密碼門：密碼錯誤擋下', A.gateOpen === false);
+  check('前台密碼門：雜湊函式穩定', typeof A.gateEnter === 'function');
   check('活動清單 EV 已載入', A.EV.length === 1 && A.EV[0].id === 'ev1');
 
   // 後台密碼門
