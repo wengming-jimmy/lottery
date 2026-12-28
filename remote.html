@@ -94,7 +94,7 @@ async function sendToggle(){
     const r=await post({action:'command',password:PW,cmd:{ts:Date.now(),action:'toggle',prizeId:selId}});
     if(r.ok){rolling=!rolling;btn.textContent=rolling?'■ 停止':'▶ 開始';
       document.getElementById('msg').textContent=rolling?'已送出開始，電視牆轉動中…':'已送出停止，開獎！';}
-    else document.getElementById('msg').textContent='送出失敗（密碼可能已變更）';
+    else document.getElementById('msg').textContent=r.error==='auth'?'送出失敗：密碼不對':'送出失敗：後端尚未部署新版，部署後就會通';
   }catch(e){document.getElementById('msg').textContent='送出失敗，請檢查網路'}
   btn.disabled=false;setTimeout(refresh,2500);
 }
